@@ -4,6 +4,7 @@ This module contains the TreeGrower class.
 TreeGrower builds a regression tree fitting a Newton-Raphson step, based on
 the gradients and hessians of the training data.
 """
+
 # Author: Nicolas Hug
 
 from heapq import heappush, heappop
@@ -48,7 +49,7 @@ class TreeNode:
         The sum of the gradients of the samples at the node for each era.
     era_sum_hessians : float
         The sum of the hessians of the samples at the node for each era.
-    
+
 
     Attributes
     ----------
@@ -108,7 +109,16 @@ class TreeNode:
     partition_start = 0
     partition_stop = 0
 
-    def __init__(self, depth, sample_indices, sum_gradients, sum_hessians, era_sum_gradients, era_sum_hessians, value=None):
+    def __init__(
+        self,
+        depth,
+        sample_indices,
+        sum_gradients,
+        sum_hessians,
+        era_sum_gradients,
+        era_sum_hessians,
+        value=None,
+    ):
         self.depth = depth
         self.sample_indices = sample_indices
         self.n_samples = sample_indices.shape[0]
@@ -122,8 +132,8 @@ class TreeNode:
 
         self.era_sum_gradients = era_sum_gradients
         self.era_sum_hessians = era_sum_hessians
-        self.num_eras = len( era_sum_gradients )
-        self.num_eras_float = float( self.num_eras )
+        self.num_eras = len(era_sum_gradients)
+        self.num_eras_float = float(self.num_eras)
 
     def set_children_bounds(self, lower, upper):
         """Set children values bounds to respect monotonic constraints."""
@@ -263,18 +273,15 @@ class EraTreeGrower:
         n_threads=None,
         boltzmann_alpha=0.0,
         colsample_bytree=1.0,
-        gamma=0.,
-        blama=0.,
-        vanna=0.,
+        gamma=0.0,
+        blama=0.0,
+        vanna=0.0,
         gain_debug=False,
-        min_agreement_threshold=0
+        min_agreement_threshold=0,
     ):
-        
+
         self._validate_parameters(
-            X_binned,
-            min_gain_to_split,
-            min_hessian_to_split,
-            eras
+            X_binned, min_gain_to_split, min_hessian_to_split, eras
         )
         n_threads = _openmp_effective_n_threads(n_threads)
         self.boltzmann_alpha = boltzmann_alpha
@@ -282,7 +289,7 @@ class EraTreeGrower:
         self.gamma = gamma
         self.blama = blama
         self.vanna = vanna
-        self.gain_debug=gain_debug
+        self.gain_debug = gain_debug
         self.min_agreement_threshold = min_agreement_threshold
 
         if n_bins_non_missing is None:
@@ -325,16 +332,23 @@ class EraTreeGrower:
             raise ValueError("Categorical features cannot have monotonic constraints.")
 
         hessians_are_constant = hessians.shape[0] == 1
-        
+
         # compute era indices
         era_indices = np.zeros(len(eras), dtype=np.int32)
         unique_eras = np.unique(eras)
-        for i, era in enumerate( eras ):
-            era_indices[i] = np.where( unique_eras == era )[0]
+        for i, era in enumerate(eras):
+            era_indices[i] = np.where(unique_eras == era)[0]
         era_indices
 
         self.histogram_builder = EraHistogramBuilder(
-            X_binned, n_bins, gradients, hessians, hessians_are_constant, n_threads, era_indices, len(unique_eras)
+            X_binned,
+            n_bins,
+            gradients,
+            hessians,
+            hessians_are_constant,
+            n_threads,
+            era_indices,
+            len(unique_eras),
         )
         missing_values_bin_idx = n_bins - 1
         self.splitter = Splitter(
@@ -350,7 +364,7 @@ class EraTreeGrower:
             min_gain_to_split,
             hessians_are_constant,
             n_threads,
-            self.min_agreement_threshold
+            self.min_agreement_threshold,
         )
         self.n_bins_non_missing = n_bins_non_missing
         self.missing_values_bin_idx = missing_values_bin_idx
@@ -378,16 +392,9 @@ class EraTreeGrower:
         self.n_eras = len(self.unique_eras)
         self._intilialize_root(gradients, hessians, hessians_are_constant)
         self.n_nodes = 1
-        
-        
-        
 
     def _validate_parameters(
-        self,
-        X_binned,
-        min_gain_to_split,
-        min_hessian_to_split,
-        eras
+        self, X_binned, min_gain_to_split, min_hessian_to_split, eras
     ):
         """Validate parameters passed to __init__.
 
@@ -439,20 +446,35 @@ class EraTreeGrower:
         self.gradients = gradients
         self.hessians = hessians
 
-        era_sample_indices = [ np.take(self.splitter.partition, np.where(self.eras[ self.splitter.partition ] == era_num)[0] ) for era_num in self.unique_eras ]
-        
+        era_sample_indices = [
+            np.take(
+                self.splitter.partition,
+                np.where(self.eras[self.splitter.partition] == era_num)[0],
+            )
+            for era_num in self.unique_eras
+        ]
+
         # print( "root era sample indices. ")
         # print( [x.shape for x in era_sample_indices] )
 
         sum_gradients = sum_parallel(gradients, self.n_threads)
-        era_sum_gradients = np.array([ np.sum( gradients[ era_indices ] ) for era_indices in era_sample_indices ], dtype=float )
+        era_sum_gradients = np.array(
+            [np.sum(gradients[era_indices]) for era_indices in era_sample_indices],
+            dtype=float,
+        )
 
         if self.histogram_builder.hessians_are_constant:
             sum_hessians = hessians[0] * n_samples
-            era_sum_hessians = np.array([ float( len( era_indices ) ) for era_indices in era_sample_indices ], dtype=float )
+            era_sum_hessians = np.array(
+                [float(len(era_indices)) for era_indices in era_sample_indices],
+                dtype=float,
+            )
         else:
             sum_hessians = sum_parallel(hessians, self.n_threads)
-            era_sum_hessians = np.array([ np.sum( hessians[ era_indices ] ) for era_indices in era_sample_indices ], dtype=float )
+            era_sum_hessians = np.array(
+                [np.sum(hessians[era_indices]) for era_indices in era_sample_indices],
+                dtype=float,
+            )
 
         # print( era_sum_hessians )
         # print( type(era_sum_gradients[0]) )
@@ -464,7 +486,7 @@ class EraTreeGrower:
             sum_hessians=sum_hessians,
             era_sum_gradients=era_sum_gradients,
             era_sum_hessians=era_sum_hessians,
-            value=0
+            value=0,
         )
 
         self.root.partition_start = 0
@@ -486,17 +508,26 @@ class EraTreeGrower:
             )
 
         if self.colsample_bytree < 1.0:
-            n = int(self.colsample_bytree * self.n_features)  # number of integers to select
-            integers = list(range(self.n_features))  # list of integers between 0 and i-1 inclusive
-            selected_integers = np.random.choice(integers, n, replace=False)  # randomly select n integers without replacement
+            n = int(
+                self.colsample_bytree * self.n_features
+            )  # number of integers to select
+            integers = list(
+                range(self.n_features)
+            )  # list of integers between 0 and i-1 inclusive
+            selected_integers = np.random.choice(
+                integers, n, replace=False
+            )  # randomly select n integers without replacement
             # print("selected integers ", selected_integers)
             if self.root.allowed_features is None:
                 self.root.allowed_features = selected_integers
             else:
-                self.root.allowed_features = np.intersect1d( selected_integers, self.root.allowed_features )
+                self.root.allowed_features = np.intersect1d(
+                    selected_integers, self.root.allowed_features
+                )
 
-            self.root.allowed_features = np.array( self.root.allowed_features, dtype=np.uint32 )
-
+            self.root.allowed_features = np.array(
+                self.root.allowed_features, dtype=np.uint32
+            )
 
         tic = time()
         self.root.histograms = self.histogram_builder.compute_era_histograms_brute(
@@ -531,9 +562,9 @@ class EraTreeGrower:
             n_samples=node.n_samples,
             histograms=node.histograms,
             sum_gradients=node.sum_gradients,
-            era_sum_gradients=np.array( node.era_sum_gradients, dtype=float ),
+            era_sum_gradients=np.array(node.era_sum_gradients, dtype=float),
             sum_hessians=node.sum_hessians,
-            era_sum_hessians=np.array( node.era_sum_hessians, dtype=float ),
+            era_sum_hessians=np.array(node.era_sum_hessians, dtype=float),
             value=node.value,
             num_eras=node.num_eras,
             num_eras_float=node.num_eras_float,
@@ -544,7 +575,7 @@ class EraTreeGrower:
             gamma=self.gamma,
             blama=self.blama,
             vanna=self.vanna,
-            gain_debug=self.gain_debug
+            gain_debug=self.gain_debug,
         )
 
         if node.split_info.gain <= 0:  # no valid split
@@ -581,18 +612,46 @@ class EraTreeGrower:
         n_leaf_nodes = len(self.finalized_leaves) + len(self.splittable_nodes)
         n_leaf_nodes += 2
 
-        era_sample_indices_left = [ np.take(sample_indices_left, np.where(self.eras[ sample_indices_left ] == era_num)[0] ) for era_num in self.unique_eras ]
-        era_sample_indices_right = [ np.take(sample_indices_right, np.where(self.eras[ sample_indices_right ] == era_num)[0] ) for era_num in self.unique_eras ]
+        era_sample_indices_left = [
+            np.take(
+                sample_indices_left,
+                np.where(self.eras[sample_indices_left] == era_num)[0],
+            )
+            for era_num in self.unique_eras
+        ]
+        era_sample_indices_right = [
+            np.take(
+                sample_indices_right,
+                np.where(self.eras[sample_indices_right] == era_num)[0],
+            )
+            for era_num in self.unique_eras
+        ]
 
-        era_sum_gradients_left = [ np.sum( self.gradients[ era_indices ] ) for era_indices in era_sample_indices_left ]
-        era_sum_gradients_right = [ np.sum( self.gradients[ era_indices ] ) for era_indices in era_sample_indices_right ]
+        era_sum_gradients_left = [
+            np.sum(self.gradients[era_indices])
+            for era_indices in era_sample_indices_left
+        ]
+        era_sum_gradients_right = [
+            np.sum(self.gradients[era_indices])
+            for era_indices in era_sample_indices_right
+        ]
 
         if self.histogram_builder.hessians_are_constant:
-            era_sum_hessians_left = [ float( len( era_indices ) ) for era_indices in era_sample_indices_left ]
-            era_sum_hessians_right = [ float( len( era_indices ) ) for era_indices in era_sample_indices_right ]
+            era_sum_hessians_left = [
+                float(len(era_indices)) for era_indices in era_sample_indices_left
+            ]
+            era_sum_hessians_right = [
+                float(len(era_indices)) for era_indices in era_sample_indices_right
+            ]
         else:
-            era_sum_hessians_left = [ np.sum( self.hessians[ era_indices ] ) for era_indices in era_sample_indices_left ]
-            era_sum_hessians_right = [ np.sum( self.hessians[ era_indices ] ) for era_indices in era_sample_indices_right ]
+            era_sum_hessians_left = [
+                np.sum(self.hessians[era_indices])
+                for era_indices in era_sample_indices_left
+            ]
+            era_sum_hessians_right = [
+                np.sum(self.hessians[era_indices])
+                for era_indices in era_sample_indices_right
+            ]
 
         # print( "Downstream era sample indices left. ")
         # print( [x.shape for x in era_sample_indices_left] )
@@ -608,8 +667,7 @@ class EraTreeGrower:
             node.split_info.sum_hessian_left,
             era_sum_gradients_left,
             era_sum_hessians_left,
-            value=node.split_info.value_left
-            
+            value=node.split_info.value_left,
         )
         right_child_node = TreeNode(
             depth,
@@ -618,7 +676,7 @@ class EraTreeGrower:
             node.split_info.sum_hessian_right,
             era_sum_gradients_right,
             era_sum_hessians_right,
-            value=node.split_info.value_right
+            value=node.split_info.value_right,
         )
 
         node.right_child = right_child_node
@@ -647,7 +705,6 @@ class EraTreeGrower:
             # print("passing on allowed_features", node.allowed_features )
             left_child_node.allowed_features = node.allowed_features
             right_child_node.allowed_features = node.allowed_features
-
 
         if not self.has_missing_values[node.split_info.feature_idx]:
             # If no missing values are encountered at fit time, then samples
@@ -722,8 +779,10 @@ class EraTreeGrower:
             # on the other one.
             # Note that both left and right child have the same allowed_features.
             tic = time()
-            smallest_child.histograms = self.histogram_builder.compute_era_histograms_brute(
-                smallest_child.sample_indices, smallest_child.allowed_features
+            smallest_child.histograms = (
+                self.histogram_builder.compute_era_histograms_brute(
+                    smallest_child.sample_indices, smallest_child.allowed_features
+                )
             )
             largest_child.histograms = (
                 self.histogram_builder.compute_era_histograms_subtraction(

@@ -4,6 +4,7 @@ This module contains the TreeGrower class.
 TreeGrower builds a regression tree fitting a Newton-Raphson step, based on
 the gradients and hessians of the training data.
 """
+
 # Author: Nicolas Hug
 
 from heapq import heappush, heappop
@@ -241,7 +242,7 @@ class TreeGrower:
         min_hessian_to_split=1e-3,
         shrinkage=1.0,
         n_threads=None,
-        colsample_bytree=1.0
+        colsample_bytree=1.0,
     ):
 
         self._validate_parameters(
@@ -415,16 +416,26 @@ class TreeGrower:
             )
 
         if self.colsample_bytree < 1.0:
-            n = int(self.colsample_bytree * self.n_features)  # number of integers to select
-            integers = list(range(self.n_features))  # list of integers between 0 and i-1 inclusive
-            selected_integers = np.random.choice(integers, n, replace=False)  # randomly select n integers without replacement
+            n = int(
+                self.colsample_bytree * self.n_features
+            )  # number of integers to select
+            integers = list(
+                range(self.n_features)
+            )  # list of integers between 0 and i-1 inclusive
+            selected_integers = np.random.choice(
+                integers, n, replace=False
+            )  # randomly select n integers without replacement
             # print("selected integers ", selected_integers)
             if self.root.allowed_features is None:
                 self.root.allowed_features = selected_integers
             else:
-                self.root.allowed_features = np.intersect1d( selected_integers, self.root.allowed_features )
+                self.root.allowed_features = np.intersect1d(
+                    selected_integers, self.root.allowed_features
+                )
 
-            self.root.allowed_features = np.array( self.root.allowed_features, dtype=np.uint32 )
+            self.root.allowed_features = np.array(
+                self.root.allowed_features, dtype=np.uint32
+            )
 
         tic = time()
         self.root.histograms = self.histogram_builder.compute_histograms_brute(

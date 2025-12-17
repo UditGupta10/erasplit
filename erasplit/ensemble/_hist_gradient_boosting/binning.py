@@ -56,9 +56,8 @@ def _find_binning_thresholds(col_data, max_bins):
         # np.unique(col_data, return_counts) instead but this is more
         # work and the performance benefit will be limited because we
         # work on a fixed-size subsample of the full data.
-        percentiles = np.linspace(0, 100, num=max_bins + 1)
-        percentiles = percentiles[1:-1]
-        midpoints = percentile(col_data, percentiles, method="midpoint").astype(X_DTYPE)
+        percentiles = np.linspace(0, 100, num=max_bins + 1)[1:-1]
+        midpoints = np.percentile(col_data, q=percentiles, method="midpoint").astype(X_DTYPE)
         assert midpoints.shape[0] == max_bins - 1
 
     # We avoid having +inf thresholds: +inf thresholds are only allowed in

@@ -1,10 +1,12 @@
 """Fast Gradient Boosting decision trees for classification and regression."""
+
 # Author: Nicolas Hug
 
 from abc import ABC, abstractmethod
 from functools import partial
 import itertools
 from numbers import Real, Integral
+
 # import sklearn
 
 import numpy as np
@@ -140,7 +142,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
         verbose,
         random_state,
         colsample_bytree,
-        era_boosting
+        era_boosting,
     ):
         self.loss = loss
         self.learning_rate = learning_rate
@@ -480,7 +482,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
             n_threads=n_threads,
         )
         X_binned_train = self._bin_data(X_train, is_training_data=True)
-        #print(X_binned_train)
+        # print(X_binned_train)
         if X_val is not None:
             X_binned_val = self._bin_data(X_val, is_training_data=False)
         else:
@@ -675,7 +677,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
                 h_view = hessian
 
             #
-            #For Era Boosing
+            # For Era Boosing
             # print(self.era_boosting)
             if self.era_boosting == True:
                 unique_eras = np.unique(eras)
@@ -685,21 +687,35 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
                     indices = np.where(eras == era)[0]
                     era_raw_predictions = raw_predictions[indices].flatten()
                     era_y_train = y_train[indices]
-                    correlation_values[i] = np.corrcoef(np.array([era_raw_predictions, era_y_train]))[0, 1]
+                    correlation_values[i] = np.corrcoef(
+                        np.array([era_raw_predictions, era_y_train])
+                    )[0, 1]
                     if np.isnan(correlation_values[i]):
                         correlation_values[i] = 0
 
                 percentile_50th = np.percentile(correlation_values, 50)
-                below_percentile_eras = unique_eras[correlation_values < percentile_50th]
-                below_percentile_indices = [idx for era in below_percentile_eras for idx in np.where(eras == era)[0]]
+                below_percentile_eras = unique_eras[
+                    correlation_values < percentile_50th
+                ]
+                below_percentile_indices = [
+                    idx
+                    for era in below_percentile_eras
+                    for idx in np.where(eras == era)[0]
+                ]
             else:
                 below_percentile_indices = list(range(y_train.shape[0]))
 
-            new_x_binned = X_binned_train[below_percentile_indices,:].ravel(order='F').reshape( ( len(below_percentile_indices), X_binned_train.shape[1]), order='F')
-  
+            new_x_binned = (
+                X_binned_train[below_percentile_indices, :]
+                .ravel(order="F")
+                .reshape(
+                    (len(below_percentile_indices), X_binned_train.shape[1]), order="F"
+                )
+            )
+
             # Build `n_trees_per_iteration` trees.
             for k in range(self.n_trees_per_iteration_):
-                #print( "residual size: ", np.mean( np.abs(g_view[:, k]) ) )
+                # print( "residual size: ", np.mean( np.abs(g_view[:, k]) ) )
                 grower = TreeGrower(
                     X_binned=new_x_binned,
                     gradients=g_view[below_percentile_indices, k],
@@ -1053,8 +1069,8 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
         """
         is_binned = getattr(self, "_in_fit", False)
         if not is_binned:
-            X = validate_data(self, 
-                X, dtype=X_DTYPE, ensure_all_finite=False, reset=False
+            X = validate_data(
+                self, X, dtype=X_DTYPE, ensure_all_finite=False, reset=False
             )
         check_is_fitted(self)
         if X.shape[1] != self._n_features:
@@ -1465,8 +1481,8 @@ class HistGradientBoostingRegressor(RegressorMixin, BaseHistGradientBoosting):
             BaseLoss,
         ],
         "quantile": [Interval(Real, 0, 1, closed="both"), None],
-        "colsample_bytree":[Interval(Real, 0, 1, closed="right")],
-        "era_boosting":["boolean"],
+        "colsample_bytree": [Interval(Real, 0, 1, closed="right")],
+        "era_boosting": ["boolean"],
     }
 
     def __init__(
@@ -1493,7 +1509,7 @@ class HistGradientBoostingRegressor(RegressorMixin, BaseHistGradientBoosting):
         verbose=0,
         random_state=None,
         colsample_bytree=1.0,
-        era_boosting=False
+        era_boosting=False,
     ):
         super(HistGradientBoostingRegressor, self).__init__(
             loss=loss,
@@ -1516,7 +1532,7 @@ class HistGradientBoostingRegressor(RegressorMixin, BaseHistGradientBoosting):
             verbose=verbose,
             random_state=random_state,
             colsample_bytree=colsample_bytree,
-            era_boosting=era_boosting
+            era_boosting=era_boosting,
         )
         self.quantile = quantile
 
@@ -2069,14 +2085,14 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         "verbose": ["verbose"],
         "random_state": ["random_state"],
         "boltzmann_alpha": [Interval(Real, None, None, closed="neither")],
-        "colsample_bytree":[Interval(Real, 0, 1, closed="right")],
+        "colsample_bytree": [Interval(Real, 0, 1, closed="right")],
         "gamma": [Interval(Real, 0, 1, closed="both")],
         "blama": [Interval(Real, 0, 1, closed="both")],
         "era_boosting": ["boolean"],
         "vanna": [Interval(Real, 0, 1, closed="both")],
         "gain_debug": ["boolean"],
         "n_jobs": [Interval(Integral, 1, 16, closed="both"), None],
-        "min_agreement_threshold": [Interval(Real, 0, 1, closed="both")]
+        "min_agreement_threshold": [Interval(Real, 0, 1, closed="both")],
     }
 
     @abstractmethod
@@ -2110,7 +2126,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         vanna,
         gain_debug,
         n_jobs,
-        min_agreement_threshold
+        min_agreement_threshold,
     ):
         self.loss = loss
         self.learning_rate = learning_rate
@@ -2459,7 +2475,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
             n_threads=n_threads,
         )
         X_binned_train = self._bin_data(X_train, is_training_data=True)
-        #print(X_binned_train)
+        # print(X_binned_train)
         if X_val is not None:
             X_binned_val = self._bin_data(X_val, is_training_data=False)
         else:
@@ -2654,7 +2670,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
                 h_view = hessian
 
             #
-            #For Era Boosing
+            # For Era Boosing
             # print(self.era_boosting)
             # if self.era_boosting == True:
             #     unique_eras = np.unique(eras)
@@ -2675,11 +2691,10 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
             #     below_percentile_indices = list(range(y_train.shape[0]))
 
             # new_x_binned = X_binned_train[below_percentile_indices,:].ravel(order='F').reshape( ( len(below_percentile_indices), X_binned_train.shape[1]), order='F')
-  
 
             # Build `n_trees_per_iteration` trees.
             for k in range(self.n_trees_per_iteration_):
-                #print( "residual size: ", np.mean( np.abs(g_view[:, k]) ) )
+                # print( "residual size: ", np.mean( np.abs(g_view[:, k]) ) )
                 grower = EraTreeGrower(
                     X_binned=X_binned_train,
                     gradients=g_view[:, k],
@@ -2703,7 +2718,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
                     blama=self.blama,
                     vanna=self.vanna,
                     gain_debug=self.gain_debug,
-                    min_agreement_threshold=self.min_agreement_threshold
+                    min_agreement_threshold=self.min_agreement_threshold,
                 )
                 grower.grow()
 
@@ -3040,8 +3055,8 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         """
         is_binned = getattr(self, "_in_fit", False)
         if not is_binned:
-            X = validate_data(self, 
-                X, dtype=X_DTYPE, ensure_all_finite=False, reset=False
+            X = validate_data(
+                self, X, dtype=X_DTYPE, ensure_all_finite=False, reset=False
             )
         check_is_fitted(self)
         if X.shape[1] != self._n_features:
@@ -3196,6 +3211,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         """Number of iterations of the boosting process."""
         check_is_fitted(self)
         return len(self._predictors)
+
 
 class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosting):
     """Histogram-based Gradient Boosting Regression Tree.
@@ -3479,13 +3495,13 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
         random_state=None,
         boltzmann_alpha=0.0,
         colsample_bytree=1.0,
-        gamma=0.,
-        blama=1.,
+        gamma=0.0,
+        blama=1.0,
         era_boosting=False,
-        vanna=0.,
+        vanna=0.0,
         gain_debug=False,
         n_jobs=8,
-        min_agreement_threshold=0
+        min_agreement_threshold=0,
     ):
         super(EraHistGradientBoostingRegressor, self).__init__(
             loss=loss,
@@ -3515,7 +3531,7 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
             vanna=vanna,
             gain_debug=gain_debug,
             n_jobs=n_jobs,
-            min_agreement_threshold=min_agreement_threshold
+            min_agreement_threshold=min_agreement_threshold,
         )
         self.quantile = quantile
 
@@ -3581,4 +3597,3 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
             )
         else:
             return _LOSSES[self.loss](sample_weight=sample_weight)
-

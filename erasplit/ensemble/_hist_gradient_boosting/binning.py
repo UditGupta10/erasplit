@@ -5,6 +5,7 @@ BinMapper is used for mapping a real-valued dataset into integer-valued bins.
 Bin thresholds are computed with the quantiles so that each bin contains
 approximately the same number of samples.
 """
+
 # Author: Nicolas Hug
 
 import numpy as np
@@ -56,7 +57,9 @@ def _find_binning_thresholds(col_data, max_bins):
         # work and the performance benefit will be limited because we
         # work on a fixed-size subsample of the full data.
         percentiles = np.linspace(0, 100, num=max_bins + 1)[1:-1]
-        midpoints = np.percentile(col_data, q=percentiles, method="midpoint").astype(X_DTYPE)
+        midpoints = np.percentile(col_data, q=percentiles, method="midpoint").astype(
+            X_DTYPE
+        )
         assert midpoints.shape[0] == max_bins - 1
 
     # We avoid having +inf thresholds: +inf thresholds are only allowed in

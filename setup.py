@@ -337,7 +337,7 @@ def setup_package():
         project_urls=PROJECT_URLS,
         version=VERSION,
         long_description=LONG_DESCRIPTION,
-        long_description_content_type='text/markdown',
+        long_description_content_type="text/markdown",
         classifiers=[
             "Intended Audience :: Science/Research",
             "Intended Audience :: Developers",
@@ -361,7 +361,9 @@ def setup_package():
         ],
         cmdclass=cmdclass,
         python_requires=python_requires,
-        install_requires=min_deps.tag_to_packages["install"] + ["numpy==1.26.4"] +[
+        install_requires=min_deps.tag_to_packages["install"]
+        + ["numpy==1.26.4"]
+        + [
             "numpy>=1.17.3,<2.0.0",
             "scipy>=1.3.2",
             "Cython>=0.29.33,<=3.0.12",

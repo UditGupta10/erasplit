@@ -25,6 +25,7 @@ from sklearn.utils.validation import (
     check_consistent_length,
     _check_sample_weight,
     _check_monotonic_cst,
+    validate_data,
 )
 from sklearn.utils._param_validation import Interval, StrOptions
 from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
@@ -365,7 +366,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
         acc_compute_hist_time = 0.0  # time spent computing histograms
         # time spent predicting X for gradient and hessians update
         acc_prediction_time = 0.0
-        X, y = self._validate_data(X, y, dtype=[X_DTYPE], force_all_finite=False)
+        X, y = validate_data(self, X, y, dtype=[X_DTYPE], force_all_finite=False)
         y = self._encode_y(y)
         check_consistent_length(X, y)
         # Do not create unit sample weights by default to later skip some
@@ -1052,7 +1053,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
         """
         is_binned = getattr(self, "_in_fit", False)
         if not is_binned:
-            X = self._validate_data(
+            X = validate_data(self, 
                 X, dtype=X_DTYPE, force_all_finite=False, reset=False
             )
         check_is_fitted(self)
@@ -1121,7 +1122,7 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
             The raw predictions of the input samples. The order of the
             classes corresponds to that in the attribute :term:`classes_`.
         """
-        X = self._validate_data(X, dtype=X_DTYPE, force_all_finite=False, reset=False)
+        X = validate_data(self, X, dtype=X_DTYPE, force_all_finite=False, reset=False)
         check_is_fitted(self)
         if X.shape[1] != self._n_features:
             raise ValueError(
@@ -2343,7 +2344,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         acc_compute_hist_time = 0.0  # time spent computing histograms
         # time spent predicting X for gradient and hessians update
         acc_prediction_time = 0.0
-        X, y = self._validate_data(X, y, dtype=[X_DTYPE], force_all_finite=False)
+        X, y = validate_data(self, X, y, dtype=[X_DTYPE], force_all_finite=False)
         y = self._encode_y(y)
         check_consistent_length(X, y)
         # Do not create unit sample weights by default to later skip some
@@ -3039,7 +3040,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         """
         is_binned = getattr(self, "_in_fit", False)
         if not is_binned:
-            X = self._validate_data(
+            X = validate_data(self, 
                 X, dtype=X_DTYPE, force_all_finite=False, reset=False
             )
         check_is_fitted(self)
@@ -3108,7 +3109,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
             The raw predictions of the input samples. The order of the
             classes corresponds to that in the attribute :term:`classes_`.
         """
-        X = self._validate_data(X, dtype=X_DTYPE, force_all_finite=False, reset=False)
+        X = validate_data(self, X, dtype=X_DTYPE, force_all_finite=False, reset=False)
         check_is_fitted(self)
         if X.shape[1] != self._n_features:
             raise ValueError(

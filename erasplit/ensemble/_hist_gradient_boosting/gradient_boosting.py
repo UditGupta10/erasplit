@@ -1459,7 +1459,7 @@ class HistGradientBoostingRegressor(RegressorMixin, BaseHistGradientBoosting):
     Examples
     --------
     >>> from erasplit.ensemble import HistGradientBoostingRegressor
-    >>> from erasplit.datasets import load_diabetes
+    >>> from sklearn.datasets import load_diabetes
     >>> X, y = load_diabetes(return_X_y=True)
     >>> est = HistGradientBoostingRegressor().fit(X, y)
     >>> est.score(X, y)
@@ -1835,7 +1835,7 @@ class HistGradientBoostingClassifier(ClassifierMixin, BaseHistGradientBoosting):
     Examples
     --------
     >>> from erasplit.ensemble import HistGradientBoostingClassifier
-    >>> from erasplit.datasets import load_iris
+    >>> from sklearn.datasets import load_iris
     >>> X, y = load_iris(return_X_y=True)
     >>> clf = HistGradientBoostingClassifier().fit(X, y)
     >>> clf.score(X, y)
@@ -1892,6 +1892,8 @@ class HistGradientBoostingClassifier(ClassifierMixin, BaseHistGradientBoosting):
             tol=tol,
             verbose=verbose,
             random_state=random_state,
+            colsample_bytree=1.0,
+            era_boosting=False,
         )
         self.class_weight = class_weight
 
@@ -3444,12 +3446,23 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
 
     Examples
     --------
-    >>> from erasplit.ensemble import HistGradientBoostingRegressor
-    >>> from erasplit.datasets import load_diabetes
-    >>> X, y = load_diabetes(return_X_y=True)
-    >>> est = HistGradientBoostingRegressor().fit(X, y)
-    >>> est.score(X, y)
-    0.92...
+    >>> import numpy as np
+    >>> from erasplit.ensemble import EraHistGradientBoostingRegressor
+    >>> X = np.tile([[0.0], [1.0]], (60, 1))
+    >>> y = X[:, 0].copy()
+    >>> eras = np.repeat([101, 7, 42], 40)
+    >>> est = EraHistGradientBoostingRegressor(
+    ...     max_iter=1,
+    ...     max_leaf_nodes=2,
+    ...     learning_rate=1.0,
+    ...     min_samples_leaf=5,
+    ...     early_stopping=False,
+    ...     random_state=42,
+    ...     n_jobs=1,
+    ... )
+    >>> _ = est.fit(X, y, eras=eras)
+    N Threads:  1
+    >>> np.testing.assert_allclose(est.predict(X), y, rtol=0, atol=1e-6)
     """
 
     _parameter_constraints: dict = {

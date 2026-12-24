@@ -26,8 +26,8 @@ from erasplit._loss.loss import (
     HalfTweedieLossIdentity,
     PinballLoss,
 )
-from erasplit.utils import assert_all_finite
-from erasplit.utils._testing import create_memmap_backed_data, skip_if_32bit
+from sklearn.utils import assert_all_finite
+from sklearn.utils._testing import create_memmap_backed_data, skip_if_32bit
 
 
 ALL_LOSSES = list(_LOSSES.values())
@@ -300,10 +300,10 @@ def test_loss_dtype(
         out2 = np.empty_like(raw_prediction, dtype=dtype_out)
 
     if readonly_memmap:
-        y_true = create_memmap_backed_data(y_true, aligned=True)
-        raw_prediction = create_memmap_backed_data(raw_prediction, aligned=True)
+        y_true = create_memmap_backed_data(y_true)
+        raw_prediction = create_memmap_backed_data(raw_prediction)
         if sample_weight is not None:
-            sample_weight = create_memmap_backed_data(sample_weight, aligned=True)
+            sample_weight = create_memmap_backed_data(sample_weight)
 
     loss.loss(
         y_true=y_true,

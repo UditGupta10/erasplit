@@ -1,6 +1,8 @@
-# Even if empty this file is useful so that when running from the root folder
-# ./erasplit is added to sys.path by pytest. See
-# https://docs.pytest.org/en/latest/explanation/pythonpath.html for more
-# details. For example, this allows to build extensions in place and run pytest
-# doc/modules/clustering.rst and use erasplit from the local folder rather than
-# the one from site-packages.
+import os
+
+import pytest
+
+
+@pytest.fixture(scope="session")
+def global_random_seed() -> int:
+    return int(os.environ.get("erasplit_SEED", "42"))

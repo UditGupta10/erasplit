@@ -11,8 +11,8 @@ from erasplit.ensemble._hist_gradient_boosting.splitting import (
     compute_node_value,
 )
 from erasplit.ensemble._hist_gradient_boosting.histogram import HistogramBuilder
-from erasplit.utils._testing import skip_if_32bit
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils._testing import skip_if_32bit
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 n_threads = _openmp_effective_n_threads()
 

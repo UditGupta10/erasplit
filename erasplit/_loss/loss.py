@@ -37,8 +37,8 @@ from .link import (
     LogitLink,
     MultinomialLogit,
 )
-from ..utils import check_scalar
-from ..utils.stats import _weighted_percentile
+from sklearn.utils import check_scalar
+from sklearn.utils.stats import _weighted_percentile
 
 
 # Note: The shape of raw_prediction for multiclass classifications are

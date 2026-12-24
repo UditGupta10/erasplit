@@ -10,7 +10,7 @@ from erasplit.ensemble._hist_gradient_boosting.binning import (
 from erasplit.ensemble._hist_gradient_boosting.common import X_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import X_BINNED_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import ALMOST_INF
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 n_threads = _openmp_effective_n_threads()
 
@@ -227,7 +227,7 @@ def test_bin_mapper_idempotence(max_bins_small, max_bins_large):
     assert max_bins_large >= max_bins_small
     data = np.random.RandomState(42).normal(size=30000).reshape(-1, 1)
     mapper_small = _BinMapper(n_bins=max_bins_small + 1)
-    mapper_large = _BinMapper(n_bins=max_bins_small + 1)
+    mapper_large = _BinMapper(n_bins=max_bins_large + 1)
     binned_small = mapper_small.fit_transform(data)
     binned_large = mapper_large.fit_transform(binned_small)
     assert_array_equal(binned_small, binned_large)

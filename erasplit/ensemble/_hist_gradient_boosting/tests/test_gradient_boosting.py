@@ -24,6 +24,7 @@ from sklearn.compose import make_column_transformer
 
 from erasplit.ensemble import HistGradientBoostingRegressor
 from erasplit.ensemble import HistGradientBoostingClassifier
+from erasplit.ensemble import EraHistGradientBoostingRegressor
 from erasplit.ensemble._hist_gradient_boosting.grower import TreeGrower
 from erasplit.ensemble._hist_gradient_boosting.binning import _BinMapper
 from erasplit.ensemble._hist_gradient_boosting.common import G_H_DTYPE
@@ -1389,3 +1390,62 @@ def test_unknown_category_that_are_negative():
     X_test_nan = np.asarray([[1, np.nan], [3, np.nan]])
 
     assert_allclose(hist.predict(X_test_neg), hist.predict(X_test_nan))
+
+@pytest.mark.parametrize(
+    "rows, expected_feature",
+    [
+        pytest.param(
+            [[0], [1], [2]],
+            0,
+            id="threshold",
+        ),
+        pytest.param(
+            [[0, 0], [0, 1], [1, 1]],
+            1,
+            id="weak-first",
+        ),
+        pytest.param(
+            [[0, 0], [1, 0], [1, 1]],
+            0,
+            id="strong-first",
+        ),
+        pytest.param(
+            [[0, 0], [0, 1], [1, 2]],
+            1,
+            id="carry-winning-score",
+        ),
+        pytest.param(
+            [[0, 0], [1, 1], [1, 1]],
+            0,
+            id="equal-scores",
+        ),
+    ],
+)
+def test_era_directional_tiebreak(rows, expected_feature):
+    X = np.tile(rows, (40, 1))
+    y = np.tile([0.0, 3.0, 3.0], 40)
+    eras = np.repeat([1, 2], 60)
+
+    est = EraHistGradientBoostingRegressor(
+        loss="squared_error",
+        max_iter=1,
+        max_leaf_nodes=2,
+        learning_rate=1.0,
+        l2_regularization=0.0,
+        gamma=0.0,
+        blama=1.0,
+        vanna=0.0,
+        boltzmann_alpha=0.0,
+        early_stopping=False,
+        random_state=42,
+        n_jobs=1,
+    )
+
+    est.fit(X, y, eras=eras)
+
+    root = est._predictors[0][0].nodes[0]
+
+    assert root["feature_idx"] == expected_feature
+    assert root["num_threshold"] == 0.5
+    assert root["gain"] == 1.0
+    assert_allclose(est.predict(X), y, rtol=0, atol=1e-12)

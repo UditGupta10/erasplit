@@ -4,31 +4,31 @@ import re
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
-from erasplit._loss.loss import (
+from sklearn._loss.loss import (
     AbsoluteError,
     HalfBinomialLoss,
     HalfSquaredError,
     PinballLoss,
 )
-from erasplit.datasets import make_classification, make_regression
-from erasplit.datasets import make_low_rank_matrix
-from erasplit.preprocessing import KBinsDiscretizer, MinMaxScaler, OneHotEncoder
-from erasplit.model_selection import train_test_split, cross_val_score
-from erasplit.base import clone, BaseEstimator, TransformerMixin
-from erasplit.base import is_regressor
-from erasplit.pipeline import make_pipeline
-from erasplit.metrics import mean_gamma_deviance, mean_poisson_deviance
-from erasplit.dummy import DummyRegressor
-from erasplit.exceptions import NotFittedError
-from erasplit.compose import make_column_transformer
+from sklearn.datasets import make_classification, make_regression
+from sklearn.datasets import make_low_rank_matrix
+from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, OneHotEncoder
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.base import clone, BaseEstimator, TransformerMixin
+from sklearn.base import is_regressor
+from sklearn.pipeline import make_pipeline
+from sklearn.metrics import mean_gamma_deviance, mean_poisson_deviance
+from sklearn.dummy import DummyRegressor
+from sklearn.exceptions import NotFittedError
+from sklearn.compose import make_column_transformer
 
 from erasplit.ensemble import HistGradientBoostingRegressor
 from erasplit.ensemble import HistGradientBoostingClassifier
 from erasplit.ensemble._hist_gradient_boosting.grower import TreeGrower
 from erasplit.ensemble._hist_gradient_boosting.binning import _BinMapper
 from erasplit.ensemble._hist_gradient_boosting.common import G_H_DTYPE
-from erasplit.utils import shuffle
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils import shuffle
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 
 n_threads = _openmp_effective_n_threads()
@@ -633,7 +633,7 @@ def test_consistent_lengths():
     sample_weight = np.array([0.1, 0.3, 0.1])
     gbdt = HistGradientBoostingRegressor()
     with pytest.raises(ValueError, match=r"sample_weight.shape == \(3,\), expected"):
-        gbdt.fit(X, y, sample_weight)
+        gbdt.fit(X, y, sample_weight=sample_weight)
 
     with pytest.raises(
         ValueError, match="Found input variables with inconsistent number"

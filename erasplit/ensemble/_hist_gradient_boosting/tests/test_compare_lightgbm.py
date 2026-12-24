@@ -1,6 +1,6 @@
-from erasplit.model_selection import train_test_split
-from erasplit.metrics import accuracy_score
-from erasplit.datasets import make_classification, make_regression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+from sklearn.datasets import make_classification, make_regression
 import numpy as np
 import pytest
 
@@ -268,8 +268,8 @@ def test_same_predictions_multiclass_classification(
         pred_erasplit = est_erasplit.predict(X_test)
         assert np.mean(pred_erasplit == pred_lightgbm) > 0.89
 
-        proba_lightgbm = est_lightgbm.predict_proba(X_train)
-        proba_erasplit = est_erasplit.predict_proba(X_train)
+        proba_lightgbm = est_lightgbm.predict_proba(X_test)
+        proba_erasplit = est_erasplit.predict_proba(X_test)
         # assert more than 75% of the predicted probabilities are the same up
         # to the second decimal
         assert np.mean(np.abs(proba_lightgbm - proba_erasplit) < 1e-2) > 0.75

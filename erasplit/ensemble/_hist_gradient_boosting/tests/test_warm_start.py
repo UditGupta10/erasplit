@@ -4,12 +4,12 @@ from numpy.testing import assert_allclose
 
 import pytest
 
-from erasplit.base import clone
-from erasplit.datasets import make_classification, make_regression
+from sklearn.base import clone
+from sklearn.datasets import make_classification, make_regression
 
 from erasplit.ensemble import HistGradientBoostingRegressor
 from erasplit.ensemble import HistGradientBoostingClassifier
-from erasplit.metrics import check_scoring
+from sklearn.metrics import check_scoring
 
 
 X_classification, y_classification = make_classification(random_state=0)

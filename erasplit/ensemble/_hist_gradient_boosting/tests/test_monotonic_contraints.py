@@ -13,7 +13,7 @@ from erasplit.ensemble._hist_gradient_boosting.splitting import (
 from erasplit.ensemble._hist_gradient_boosting.histogram import HistogramBuilder
 from erasplit.ensemble import HistGradientBoostingRegressor
 from erasplit.ensemble import HistGradientBoostingClassifier
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 n_threads = _openmp_effective_n_threads()
 
@@ -184,7 +184,9 @@ def test_nodes_values(monotonic_cst, seed):
 
     # We pass undefined binning_thresholds because we won't use predict anyway
     predictor = grower.make_predictor(
-        binning_thresholds=np.zeros((X_binned.shape[1], X_binned.max() + 1))
+        binning_thresholds=np.zeros(
+            (X_binned.shape[1], int(X_binned.max()) + 1)
+        )
     )
 
     # The consistency of the bounds can only be checked on the tree grower

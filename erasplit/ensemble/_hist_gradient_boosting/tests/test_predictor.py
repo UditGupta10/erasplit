@@ -1,8 +1,8 @@
 import numpy as np
 from numpy.testing import assert_allclose
-from erasplit.datasets import make_regression
-from erasplit.model_selection import train_test_split
-from erasplit.metrics import r2_score
+from sklearn.datasets import make_regression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import r2_score
 import pytest
 
 from erasplit.ensemble._hist_gradient_boosting.binning import _BinMapper
@@ -20,7 +20,7 @@ from erasplit.ensemble._hist_gradient_boosting._bitset import (
     set_bitset_memoryview,
     set_raw_bitset_from_binned_bitset,
 )
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 n_threads = _openmp_effective_n_threads()
 

@@ -4,7 +4,7 @@ from pytest import approx
 from numpy.testing import assert_array_equal
 from numpy.testing import assert_allclose
 
-from erasplit.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder
 from erasplit.ensemble._hist_gradient_boosting.grower import TreeGrower
 from erasplit.ensemble._hist_gradient_boosting.binning import _BinMapper
 from erasplit.ensemble._hist_gradient_boosting.common import X_BINNED_DTYPE
@@ -12,7 +12,7 @@ from erasplit.ensemble._hist_gradient_boosting.common import X_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import Y_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import G_H_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import X_BITSET_INNER_DTYPE
-from erasplit.utils._openmp_helpers import _openmp_effective_n_threads
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads
 
 n_threads = _openmp_effective_n_threads()
 
@@ -365,9 +365,10 @@ def test_missing_value_predict_only():
     )
     grower.grow()
 
-    # We pass undefined binning_thresholds because we won't use predict anyway
     predictor = grower.make_predictor(
-        binning_thresholds=np.zeros((X_binned.shape[1], X_binned.max() + 1))
+        binning_thresholds=np.zeros(
+            (X_binned.shape[1], int(X_binned.max()) + 1)
+        )
     )
 
     # go from root to a leaf, always following node with the most samples.

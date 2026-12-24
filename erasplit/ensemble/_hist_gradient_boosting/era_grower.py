@@ -333,12 +333,12 @@ class EraTreeGrower:
 
         hessians_are_constant = hessians.shape[0] == 1
 
-        # compute era indices
-        era_indices = np.zeros(len(eras), dtype=np.int32)
-        unique_eras = np.unique(eras)
-        for i, era in enumerate(eras):
-            era_indices[i] = np.where(unique_eras == era)[0]
-        era_indices
+        eras = np.asarray(eras)
+        if eras.ndim != 1:
+            raise ValueError("eras must be a one-dimensional array.")
+
+        unique_eras, era_indices = np.unique(eras, return_inverse=True)
+        era_indices = np.ascontiguousarray(era_indices, dtype=np.intc)
 
         self.histogram_builder = EraHistogramBuilder(
             X_binned,

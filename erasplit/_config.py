@@ -267,15 +267,17 @@ def config_context(
     Examples
     --------
     >>> import erasplit
-    >>> from erasplit.utils.validation import assert_all_finite
+    >>> original = erasplit.get_config()
     >>> with erasplit.config_context(assume_finite=True):
-    ...     assert_all_finite([float('nan')])
-    >>> with erasplit.config_context(assume_finite=True):
+    ...     print(erasplit.get_config()["assume_finite"])
     ...     with erasplit.config_context(assume_finite=False):
-    ...         assert_all_finite([float('nan')])
-    Traceback (most recent call last):
-    ...
-    ValueError: Input contains NaN...
+    ...         print(erasplit.get_config()["assume_finite"])
+    ...     print(erasplit.get_config()["assume_finite"])
+    True
+    False
+    True
+    >>> erasplit.get_config() == original
+    True
     """
     old_config = get_config()
     set_config(

@@ -459,8 +459,11 @@ class EraTreeGrower:
 
         sum_gradients = sum_parallel(gradients, self.n_threads)
         era_sum_gradients = np.array(
-            [np.sum(gradients[era_indices]) for era_indices in era_sample_indices],
-            dtype=float,
+            [
+                np.sum(gradients[era_indices], dtype=Y_DTYPE)
+                for era_indices in era_sample_indices
+            ],
+            dtype=Y_DTYPE,
         )
 
         if self.histogram_builder.hessians_are_constant:
@@ -628,11 +631,11 @@ class EraTreeGrower:
         ]
 
         era_sum_gradients_left = [
-            np.sum(self.gradients[era_indices])
+            np.sum(self.gradients[era_indices], dtype=Y_DTYPE)
             for era_indices in era_sample_indices_left
         ]
         era_sum_gradients_right = [
-            np.sum(self.gradients[era_indices])
+            np.sum(self.gradients[era_indices], dtype=Y_DTYPE)
             for era_indices in era_sample_indices_right
         ]
 

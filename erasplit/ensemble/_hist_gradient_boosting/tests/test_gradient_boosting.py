@@ -1449,3 +1449,30 @@ def test_era_directional_tiebreak(rows, expected_feature):
     assert root["num_threshold"] == 0.5
     assert root["gain"] == 1.0
     assert_allclose(est.predict(X), y, rtol=0, atol=1e-12)
+
+def test_era_directional_identical_child_distributions():
+    X = np.tile([0, 0, 0, 1, 1, 1], 2).reshape(-1, 1)
+    y = np.tile([0.0, 0.25, 0.75], 4)
+    eras = np.repeat([1, 2], 6)
+
+    est = EraHistGradientBoostingRegressor(
+        loss="squared_error",
+        max_iter=1,
+        max_leaf_nodes=2,
+        min_samples_leaf=1,
+        learning_rate=1.0,
+        l2_regularization=0.0,
+        gamma=0.0,
+        blama=1.0,
+        vanna=0.0,
+        early_stopping=False,
+        random_state=42,
+        n_jobs=1,
+    )
+
+    est.fit(X, y, eras=eras)
+
+    nodes = est._predictors[0][0].nodes
+
+    assert len(nodes) == 1
+    assert nodes[0]["is_leaf"]

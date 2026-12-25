@@ -6,6 +6,7 @@ from numpy.testing import assert_allclose
 
 from sklearn.preprocessing import OneHotEncoder
 from erasplit.ensemble._hist_gradient_boosting.grower import TreeGrower
+from erasplit.ensemble._hist_gradient_boosting.era_grower import EraTreeGrower
 from erasplit.ensemble._hist_gradient_boosting.binning import _BinMapper
 from erasplit.ensemble._hist_gradient_boosting.common import X_BINNED_DTYPE
 from erasplit.ensemble._hist_gradient_boosting.common import X_DTYPE
@@ -649,4 +650,45 @@ def test_grower_interaction_constraints():
         len(set(root_feature_splits))
         == len(set().union(*interaction_cst))
         == n_features
+    )
+
+def test_era_gradient_sums_preserve_small_contributions():
+    small = 2.0**-30
+
+    X_binned = np.array(
+        [[0], [0], [1], [1]] * 2,
+        dtype=X_BINNED_DTYPE,
+        order="F",
+    )
+    gradients = np.array(
+        [1.0, small, -1.0, small, 1.0, -small, -1.0, -small],
+        dtype=G_H_DTYPE,
+    )
+
+    grower = EraTreeGrower(
+        X_binned=X_binned,
+        gradients=gradients,
+        hessians=np.ones(1, dtype=G_H_DTYPE),
+        eras=np.repeat([0, 1], 4),
+        n_bins=3,
+        max_leaf_nodes=2,
+        min_samples_leaf=1,
+        blama=1.0,
+        n_threads=1,
+    )
+
+    assert_array_equal(
+        grower.root.era_sum_gradients,
+        [2 * small, -2 * small],
+    )
+
+    left, right = grower.split_next()
+
+    assert_array_equal(
+        left.era_sum_gradients,
+        [1.0 + small, 1.0 - small],
+    )
+    assert_array_equal(
+        right.era_sum_gradients,
+        [-1.0 + small, -1.0 - small],
     )

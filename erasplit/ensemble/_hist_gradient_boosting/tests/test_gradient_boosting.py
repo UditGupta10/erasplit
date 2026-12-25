@@ -1476,3 +1476,74 @@ def test_era_directional_identical_child_distributions():
 
     assert len(nodes) == 1
     assert nodes[0]["is_leaf"]
+
+def _fit_two_era_directional_root(targets):
+    n_per_era = targets.shape[1]
+    X = np.tile(
+        np.repeat([0, 1], n_per_era // 2), 2
+    ).reshape(-1, 1)
+    eras = np.repeat([101, 7], n_per_era)
+
+    est = EraHistGradientBoostingRegressor(
+        loss="squared_error",
+        max_iter=1,
+        max_leaf_nodes=2,
+        min_samples_leaf=1,
+        learning_rate=1.0,
+        l2_regularization=0.0,
+        gamma=0.0,
+        blama=1.0,
+        vanna=0.0,
+        early_stopping=False,
+        random_state=42,
+        n_jobs=1,
+    )
+
+    est.fit(X, targets.ravel(), eras=eras)
+
+    return est._predictors[0][0].nodes[0]
+
+
+@pytest.mark.parametrize("scale", [1.0, 1024.0, 1.0 / 1024.0])
+def test_era_directional_equal_means_embargo(scale):
+    targets = scale * np.tile(
+        [0.0, 0.25, 0.75, 0.0, 0.0, 1.0],
+        (2, 1),
+    )
+
+    root = _fit_two_era_directional_root(targets)
+
+    assert root["is_leaf"]
+
+
+@pytest.mark.parametrize(
+    "multiple, expected_agreement",
+    [
+        (-2.0, 0.0),
+        (-1.0, 0.5),
+        (-0.5, 0.5),
+        (0.0, 0.5),
+        (0.5, 0.5),
+        (1.0, 0.5),
+        (2.0, 1.0),
+    ],
+)
+def test_era_directional_embargo_boundaries(multiple, expected_agreement):
+    eps = np.finfo(G_H_DTYPE).eps
+
+    # The first era has a correction difference of exactly multiple * eps.
+    left = np.zeros((2, 16))
+    left[0, :3] = [1.0, -1.0, 8.0 * multiple * eps]
+
+    # The second era always has a genuine, very small positive direction.
+    left[1, :] = 2.0**-53
+
+    targets = np.concatenate((left, -left), axis=1)
+
+    root = _fit_two_era_directional_root(targets)
+
+    if expected_agreement == 0.0:
+        assert root["is_leaf"]
+    else:
+        assert not root["is_leaf"]
+        assert root["gain"] == expected_agreement

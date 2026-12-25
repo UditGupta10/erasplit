@@ -561,6 +561,24 @@ class EraTreeGrower:
 
         # print(self.boltzmann_alpha)
 
+        direction_epsilons = None
+
+        if self.blama > 0 and self.histogram_builder.hessians_are_constant:
+            indices = node.sample_indices
+            era_indices = np.asarray(self.histogram_builder.eras)[indices]
+            precision = np.finfo(self.gradients.dtype)
+
+            # Measure gradient scale before cancellation in the child sums.
+            direction_epsilons = np.full(
+                node.num_eras, precision.tiny, dtype=Y_DTYPE
+            )
+            np.maximum.at(
+                direction_epsilons,
+                era_indices,
+                np.abs(self.gradients[indices]),
+            )
+            direction_epsilons *= precision.eps
+
         node.split_info = self.splitter.find_node_split(
             n_samples=node.n_samples,
             histograms=node.histograms,
@@ -579,6 +597,7 @@ class EraTreeGrower:
             blama=self.blama,
             vanna=self.vanna,
             gain_debug=self.gain_debug,
+            direction_epsilons=direction_epsilons,
         )
 
         if node.split_info.gain <= 0:  # no valid split

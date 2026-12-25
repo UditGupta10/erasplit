@@ -471,6 +471,7 @@ cdef class Splitter:
             Y_DTYPE_C blama=0.,
             Y_DTYPE_C vanna=0.,
             bint gain_debug=False,
+            const Y_DTYPE_C [::1] direction_epsilons=None,
         ):
         """For each feature, find the best bin to split on at a given node.
 
@@ -512,6 +513,13 @@ cdef class Splitter:
         best_split_info : SplitInfo
             The info about the best possible split among all features.
         """
+        if direction_epsilons is None:
+            direction_epsilons = np.zeros(num_eras, dtype=np.float64)
+        elif direction_epsilons.shape[0] != num_eras:
+            raise ValueError(
+                "direction_epsilons must contain one value per era."
+            )
+
         cdef:
             int feature_idx
             int split_info_idx
@@ -623,7 +631,8 @@ cdef class Splitter:
                     gamma,
                     blama,
                     vanna,
-                    gain_debug
+                    gain_debug,
+                    direction_epsilons,
                 )
                 '''
                 if has_missing_values[feature_idx]:
@@ -745,8 +754,9 @@ cdef class Splitter:
             Y_DTYPE_C gamma,
             Y_DTYPE_C blama,
             Y_DTYPE_C vanna,
-            bint gain_debug
-        ) noexcept nogil: 
+            bint gain_debug,
+            const Y_DTYPE_C [::1] direction_epsilons
+        ) noexcept nogil:
         """Find best bin to split on for a given feature.
 
         Splits that do not satisfy the splitting constraints
@@ -879,9 +889,9 @@ cdef class Splitter:
                         self.l2_regularization
                     )
 
-                    if value_direction > 0.:
+                    if value_direction > direction_epsilons[era_idx]:
                         direction_sum += 1
-                    elif value_direction < 0.:
+                    elif value_direction < -direction_epsilons[era_idx]:
                         direction_sum -= 1
 
                     era_gain = _split_gain(

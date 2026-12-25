@@ -98,6 +98,16 @@ Varies over the interval [0,1]. Indicates weight placed on the  era splitting cr
 
 ### Blama
 Varies over the interval [0,1]. Indicates weight placed on the directional era splitting criterion.
+For constant-Hessian regression, directional voting uses an adaptive
+numerical embargo calculated separately for each era at each node.
+A difference between child prediction corrections within the inclusive
+embargo contributes a neutral vote.
+
+The embargo is based on the precision of the stored gradients and their
+maximum absolute magnitude within the current node and era.
+
+Neutral votes remain included in the total number of eras used to
+calculate directional agreement.
 
 ### Vanna
 Varies over the interval [0,1]. Indicates weight placed on the original splitting criterion.

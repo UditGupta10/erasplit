@@ -2095,6 +2095,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         "gain_debug": ["boolean"],
         "n_jobs": [Interval(Integral, 1, 16, closed="both"), None],
         "min_agreement_threshold": [Interval(Real, 0, 1, closed="both")],
+        "normalize_era_gain": ["boolean"],
     }
 
     @abstractmethod
@@ -2129,6 +2130,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         gain_debug,
         n_jobs,
         min_agreement_threshold,
+        normalize_era_gain=False,
     ):
         self.loss = loss
         self.learning_rate = learning_rate
@@ -2158,6 +2160,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
         self.gain_debug = gain_debug
         self.n_jobs = n_jobs
         self.min_agreement_threshold = min_agreement_threshold
+        self.normalize_era_gain = normalize_era_gain
 
     def _validate_parameters(self):
         """Validate parameters passed to __init__.
@@ -2354,6 +2357,10 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
             Fitted estimator.
         """
         self._validate_params()
+        if self.normalize_era_gain and sample_weight is not None:
+            raise ValueError(
+                "normalize_era_gain=True does not support sample_weight."
+            )
         # print(self.boltzmann_alpha)
 
         fit_start_time = time()
@@ -2721,6 +2728,7 @@ class BaseEraHistGradientBoosting(BaseEstimator, ABC):
                     vanna=self.vanna,
                     gain_debug=self.gain_debug,
                     min_agreement_threshold=self.min_agreement_threshold,
+                    normalize_era_gain=self.normalize_era_gain,
                 )
                 grower.grow()
 
@@ -3282,6 +3290,11 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
     l2_regularization : float, default=0
         The L2 regularization parameter. Use ``0`` for no regularization
         (default).
+    normalize_era_gain : bool, default=False
+        If True, divide each era's split gain by its observation count
+        in the current parent node before Boltzmann aggregation.
+        Applies to vanilla era splitting and directional tie-breaking.
+        Not supported when sample weights are provided.
     max_bins : int, default=255
         The maximum number of bins to use for non-missing values. Before
         training, each feature of the input array `X` is binned into
@@ -3515,6 +3528,7 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
         gain_debug=False,
         n_jobs=8,
         min_agreement_threshold=0,
+        normalize_era_gain=False,
     ):
         super(EraHistGradientBoostingRegressor, self).__init__(
             loss=loss,
@@ -3545,6 +3559,7 @@ class EraHistGradientBoostingRegressor(RegressorMixin, BaseEraHistGradientBoosti
             gain_debug=gain_debug,
             n_jobs=n_jobs,
             min_agreement_threshold=min_agreement_threshold,
+            normalize_era_gain=normalize_era_gain,
         )
         self.quantile = quantile
 

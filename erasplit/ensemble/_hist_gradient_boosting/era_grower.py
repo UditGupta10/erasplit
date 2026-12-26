@@ -278,6 +278,7 @@ class EraTreeGrower:
         vanna=0.0,
         gain_debug=False,
         min_agreement_threshold=0,
+        normalize_era_gain=False,
     ):
 
         self._validate_parameters(
@@ -291,6 +292,7 @@ class EraTreeGrower:
         self.vanna = vanna
         self.gain_debug = gain_debug
         self.min_agreement_threshold = min_agreement_threshold
+        self.normalize_era_gain = normalize_era_gain
 
         if n_bins_non_missing is None:
             n_bins_non_missing = n_bins - 1
@@ -539,10 +541,10 @@ class EraTreeGrower:
         self.total_compute_hist_time += time() - tic
 
         tic = time()
-        self._compute_best_split_and_push(self.root)
+        self._compute_best_split_and_push(self.root, era_sample_indices)
         self.total_find_split_time += time() - tic
 
-    def _compute_best_split_and_push(self, node):
+    def _compute_best_split_and_push(self, node, era_sample_indices):
         """Compute the best possible split (SplitInfo) of a given node.
 
         Also push it in the heap of splittable nodes if gain isn't zero.
@@ -579,6 +581,15 @@ class EraTreeGrower:
             )
             direction_epsilons *= precision.eps
 
+        era_sample_counts = None
+
+        if self.normalize_era_gain:
+            era_sample_counts = np.fromiter(
+                map(len, era_sample_indices),
+                dtype=np.uint32,
+                count=node.num_eras,
+            )
+
         node.split_info = self.splitter.find_node_split(
             n_samples=node.n_samples,
             histograms=node.histograms,
@@ -598,6 +609,7 @@ class EraTreeGrower:
             vanna=self.vanna,
             gain_debug=self.gain_debug,
             direction_epsilons=direction_epsilons,
+            era_sample_counts=era_sample_counts,
         )
 
         if node.split_info.gain <= 0:  # no valid split
@@ -817,9 +829,13 @@ class EraTreeGrower:
 
             tic = time()
             if should_split_left:
-                self._compute_best_split_and_push(left_child_node)
+                self._compute_best_split_and_push(
+                    left_child_node, era_sample_indices_left
+                )
             if should_split_right:
-                self._compute_best_split_and_push(right_child_node)
+                self._compute_best_split_and_push(
+                    right_child_node, era_sample_indices_right
+                )
             self.total_find_split_time += time() - tic
 
             # Release memory used by histograms as they are no longer needed

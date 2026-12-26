@@ -1547,3 +1547,148 @@ def test_era_directional_embargo_boundaries(multiple, expected_agreement):
     else:
         assert not root["is_leaf"]
         assert root["gain"] == expected_agreement
+
+def _era_gain_nodes(
+    X, y, eras, *, directional=False, max_leaf_nodes=2, **params
+):
+    est = EraHistGradientBoostingRegressor(
+        max_iter=1,
+        max_leaf_nodes=max_leaf_nodes,
+        min_samples_leaf=1,
+        learning_rate=1.0,
+        l2_regularization=0.0,
+        gamma=0.0 if directional else 1.0,
+        blama=1.0 if directional else 0.0,
+        vanna=0.0,
+        early_stopping=False,
+        random_state=42,
+        n_jobs=1,
+        **params,
+    )
+    est.fit(X, y, eras=eras)
+    return est._predictors[0][0].nodes
+
+
+@pytest.mark.parametrize("directional", [False, True])
+@pytest.mark.parametrize(
+    "copies, params, expected_feature, expected_gain",
+    [
+        (1, {}, 1, 500.0),
+        (4, {}, 0, 850.0),
+        (1, {"normalize_era_gain": True}, 1, 5.0),
+        (4, {"normalize_era_gain": True}, 1, 5.0),
+        (
+            4,
+            {
+                "normalize_era_gain": True,
+                "boltzmann_alpha": -np.log(2.0),
+            },
+            0,
+            4.0 / 3.0,
+        ),
+    ],
+)
+def test_era_gain_feature_selection(
+    directional, copies, params, expected_feature, expected_gain
+):
+    repeats = np.repeat([25, 25 * copies], 4)
+
+    # Column 0 represents Y; column 1 represents X.
+    X = np.repeat(
+        [[0, 0], [1, 0], [0, 1], [1, 1]] * 2,
+        repeats,
+        axis=0,
+    )
+    y = np.repeat(
+        [4.0, 2.0, -2.0, -4.0, 3.0, -1.0, 1.0, -3.0],
+        repeats,
+    )
+    eras = np.repeat([101, 7], [100, 100 * copies])
+
+    nodes = _era_gain_nodes(
+        X, y, eras, directional=directional, **params
+    )
+    root = nodes[0]
+
+    assert not root["is_leaf"]
+    assert root["feature_idx"] == expected_feature
+    assert root["gain"] == pytest.approx(
+        1.0 if directional else expected_gain
+    )
+
+@pytest.mark.parametrize("directional", [False, True])
+@pytest.mark.parametrize(
+    "normalize, expected_threshold, expected_gain",
+    [
+        (False, 0.5, 73.0 / 12.0),
+        (True, 1.5, 10.0 / 9.0),
+    ],
+)
+def test_era_gain_uses_parent_node_counts(
+    directional, normalize, expected_threshold, expected_gain
+):
+    repeats = [1, 1, 1, 13, 4, 4, 4, 4]
+
+    X = np.repeat([0, 1, 2, 3] * 2, repeats).reshape(-1, 1)
+    y = np.repeat(
+        [0.0, 0.0, 3.0, 32.0, 0.0, 2.0, 2.0, 32.0],
+        repeats,
+    )
+    eras = np.repeat([7, 101], 16)
+
+    nodes = _era_gain_nodes(
+        X,
+        y,
+        eras,
+        directional=directional,
+        max_leaf_nodes=3,
+        normalize_era_gain=normalize,
+    )
+
+    root = nodes[0]
+    assert root["num_threshold"] == 2.5
+
+    left = nodes[root["left"]]
+
+    assert not left["is_leaf"]
+    assert left["count"] == 15
+    assert left["num_threshold"] == expected_threshold
+    assert left["gain"] == pytest.approx(
+        1.0 if directional else expected_gain
+    )
+
+def test_era_gain_normalization_rejects_sample_weight():
+    X = np.tile([[0.0], [1.0]], (4, 1))
+    y = X[:, 0].copy()
+    eras = np.repeat([7, 101], 4)
+
+    est = EraHistGradientBoostingRegressor(
+        normalize_era_gain=True,
+    )
+
+    with pytest.raises(
+        ValueError, match="normalize_era_gain.*sample_weight"
+    ):
+        est.fit(
+            X,
+            y,
+            eras=eras,
+            sample_weight=np.ones(len(y)),
+        )
+
+def test_era_gain_normalization_uses_rows_not_hessian_mass():
+    X = np.tile([[0.0], [1.0]], (20, 1))
+    y = np.tile([1.0, 3.0], 20)
+    eras = np.repeat([7, 101], 20)
+
+    raw = _era_gain_nodes(
+        X, y, eras, loss="poisson"
+    )
+    normalized = _era_gain_nodes(
+        X, y, eras, loss="poisson", normalize_era_gain=True
+    )
+
+    assert raw[0]["gain"] > 0
+    assert normalized[0]["gain"] == pytest.approx(
+        raw[0]["gain"] / 20
+    )

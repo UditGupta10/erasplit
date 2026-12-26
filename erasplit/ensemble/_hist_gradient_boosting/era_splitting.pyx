@@ -472,6 +472,7 @@ cdef class Splitter:
             Y_DTYPE_C vanna=0.,
             bint gain_debug=False,
             const Y_DTYPE_C [::1] direction_epsilons=None,
+            const unsigned int [::1] era_sample_counts=None,
         ):
         """For each feature, find the best bin to split on at a given node.
 
@@ -513,6 +514,13 @@ cdef class Splitter:
         best_split_info : SplitInfo
             The info about the best possible split among all features.
         """
+        if era_sample_counts is not None and (
+            era_sample_counts.shape[0] != num_eras
+            or not np.all(np.asarray(era_sample_counts))
+        ):
+            raise ValueError(
+                "era_sample_counts must contain one positive count per era."
+            )
         if direction_epsilons is None:
             direction_epsilons = np.zeros(num_eras, dtype=np.float64)
         elif direction_epsilons.shape[0] != num_eras:
@@ -633,6 +641,7 @@ cdef class Splitter:
                     vanna,
                     gain_debug,
                     direction_epsilons,
+                    era_sample_counts,
                 )
                 '''
                 if has_missing_values[feature_idx]:
@@ -755,7 +764,8 @@ cdef class Splitter:
             Y_DTYPE_C blama,
             Y_DTYPE_C vanna,
             bint gain_debug,
-            const Y_DTYPE_C [::1] direction_epsilons
+            const Y_DTYPE_C [::1] direction_epsilons,
+            const unsigned int [::1] era_sample_counts
         ) noexcept nogil:
         """Find best bin to split on for a given feature.
 
@@ -895,15 +905,20 @@ cdef class Splitter:
                         direction_sum -= 1
 
                     era_gain = _split_gain(
-                        era_sum_gradient_left[era_idx], 
+                        era_sum_gradient_left[era_idx],
                         era_sum_hessian_left[era_idx],
-                        era_sum_gradient_right[era_idx], 
+                        era_sum_gradient_right[era_idx],
                         era_sum_hessian_right[era_idx],
                         era_node_values[era_idx] * era_sum_gradients[era_idx],
                         monotonic_cst,
                         lower_bound,
                         upper_bound,
-                        self.l2_regularization
+                        self.l2_regularization,
+                        (
+                            era_sample_counts[era_idx]
+                            if era_sample_counts is not None
+                            else 1
+                        ),
                     )
                     boltzmann_numerator += era_gain * exp( boltzmann_alpha * era_gain )
                     boltzmann_denominator += exp( boltzmann_alpha * era_gain )
@@ -1442,7 +1457,8 @@ cdef inline Y_DTYPE_C _split_gain(
         signed char monotonic_cst,
         Y_DTYPE_C lower_bound,
         Y_DTYPE_C upper_bound,
-        Y_DTYPE_C l2_regularization) noexcept nogil:
+        Y_DTYPE_C l2_regularization,
+        unsigned int gain_divisor=1) noexcept nogil:
     """Loss reduction
 
     Compute the reduction in loss after taking a split, compared to keeping
@@ -1479,6 +1495,9 @@ cdef inline Y_DTYPE_C _split_gain(
     # Note that for the gain to be correct (and for min_gain_to_split to work
     # as expected), we need all values to be bounded (current node, left child
     # and right child).
+
+    if gain_divisor != 1:
+        gain /= gain_divisor
 
     return gain
 

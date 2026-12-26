@@ -96,8 +96,34 @@ Read more: https://en.wikipedia.org/wiki/Smooth_maximum
 ### Gamma
 Varies over the interval [0,1]. Indicates weight placed on the  era splitting criterion.
 
+### Normalize Era Gain
+
+`normalize_era_gain` is a boolean parameter, disabled by default.
+
+When enabled, each era's split gain is divided by the number of
+observations from that era in the current parent node, before
+Boltzmann aggregation.
+
+This affects both vanilla era splitting and directional era
+splitting's secondary tie-breaking criterion.
+
+Directional voting and leaf prediction formulas are unchanged.
+
+This option does not support sample weights. Nonzero L2
+regularisation can prevent exact replication invariance.
+
 ### Blama
 Varies over the interval [0,1]. Indicates weight placed on the directional era splitting criterion.
+For constant-Hessian regression, directional voting uses an adaptive
+numerical embargo calculated separately for each era at each node.
+A difference between child prediction corrections within the inclusive
+embargo contributes a neutral vote.
+
+The embargo is based on the precision of the stored gradients and their
+maximum absolute magnitude within the current node and era.
+
+Neutral votes remain included in the total number of eras used to
+calculate directional agreement.
 
 ### Vanna
 Varies over the interval [0,1]. Indicates weight placed on the original splitting criterion.

@@ -278,6 +278,7 @@ class EraTreeGrower:
         vanna=0.0,
         gain_debug=False,
         min_agreement_threshold=0,
+        normalize_era_gain=False,
     ):
 
         self._validate_parameters(
@@ -291,6 +292,7 @@ class EraTreeGrower:
         self.vanna = vanna
         self.gain_debug = gain_debug
         self.min_agreement_threshold = min_agreement_threshold
+        self.normalize_era_gain = normalize_era_gain
 
         if n_bins_non_missing is None:
             n_bins_non_missing = n_bins - 1
@@ -459,8 +461,11 @@ class EraTreeGrower:
 
         sum_gradients = sum_parallel(gradients, self.n_threads)
         era_sum_gradients = np.array(
-            [np.sum(gradients[era_indices]) for era_indices in era_sample_indices],
-            dtype=float,
+            [
+                np.sum(gradients[era_indices], dtype=Y_DTYPE)
+                for era_indices in era_sample_indices
+            ],
+            dtype=Y_DTYPE,
         )
 
         if self.histogram_builder.hessians_are_constant:
@@ -536,10 +541,10 @@ class EraTreeGrower:
         self.total_compute_hist_time += time() - tic
 
         tic = time()
-        self._compute_best_split_and_push(self.root)
+        self._compute_best_split_and_push(self.root, era_sample_indices)
         self.total_find_split_time += time() - tic
 
-    def _compute_best_split_and_push(self, node):
+    def _compute_best_split_and_push(self, node, era_sample_indices):
         """Compute the best possible split (SplitInfo) of a given node.
 
         Also push it in the heap of splittable nodes if gain isn't zero.
@@ -557,6 +562,33 @@ class EraTreeGrower:
         # era_node_values = np.zeros( node.num_eras, dtype=float)
 
         # print(self.boltzmann_alpha)
+
+        direction_epsilons = None
+
+        if self.blama > 0 and self.histogram_builder.hessians_are_constant:
+            indices = node.sample_indices
+            era_indices = np.asarray(self.histogram_builder.eras)[indices]
+            precision = np.finfo(self.gradients.dtype)
+
+            # Measure gradient scale before cancellation in the child sums.
+            direction_epsilons = np.full(
+                node.num_eras, precision.tiny, dtype=Y_DTYPE
+            )
+            np.maximum.at(
+                direction_epsilons,
+                era_indices,
+                np.abs(self.gradients[indices]),
+            )
+            direction_epsilons *= precision.eps
+
+        era_sample_counts = None
+
+        if self.normalize_era_gain:
+            era_sample_counts = np.fromiter(
+                map(len, era_sample_indices),
+                dtype=np.uint32,
+                count=node.num_eras,
+            )
 
         node.split_info = self.splitter.find_node_split(
             n_samples=node.n_samples,
@@ -576,6 +608,8 @@ class EraTreeGrower:
             blama=self.blama,
             vanna=self.vanna,
             gain_debug=self.gain_debug,
+            direction_epsilons=direction_epsilons,
+            era_sample_counts=era_sample_counts,
         )
 
         if node.split_info.gain <= 0:  # no valid split
@@ -628,11 +662,11 @@ class EraTreeGrower:
         ]
 
         era_sum_gradients_left = [
-            np.sum(self.gradients[era_indices])
+            np.sum(self.gradients[era_indices], dtype=Y_DTYPE)
             for era_indices in era_sample_indices_left
         ]
         era_sum_gradients_right = [
-            np.sum(self.gradients[era_indices])
+            np.sum(self.gradients[era_indices], dtype=Y_DTYPE)
             for era_indices in era_sample_indices_right
         ]
 
@@ -795,9 +829,13 @@ class EraTreeGrower:
 
             tic = time()
             if should_split_left:
-                self._compute_best_split_and_push(left_child_node)
+                self._compute_best_split_and_push(
+                    left_child_node, era_sample_indices_left
+                )
             if should_split_right:
-                self._compute_best_split_and_push(right_child_node)
+                self._compute_best_split_and_push(
+                    right_child_node, era_sample_indices_right
+                )
             self.total_find_split_time += time() - tic
 
             # Release memory used by histograms as they are no longer needed

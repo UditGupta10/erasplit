@@ -30,9 +30,8 @@ from libc.math cimport exp, fabs, log
 
 
 cdef struct split_info_struct:
-    # Same as the SplitInfo class, but we need a C struct to use it in the
-    # nogil sections and to use in arrays.
     Y_DTYPE_C gain
+    Y_DTYPE_C tiebreak_gain
     int feature_idx
     unsigned int bin_idx
     unsigned char missing_go_to_left
@@ -472,6 +471,8 @@ cdef class Splitter:
             Y_DTYPE_C blama=0.,
             Y_DTYPE_C vanna=0.,
             bint gain_debug=False,
+            const Y_DTYPE_C [::1] direction_epsilons=None,
+            const unsigned int [::1] era_sample_counts=None,
         ):
         """For each feature, find the best bin to split on at a given node.
 
@@ -513,6 +514,20 @@ cdef class Splitter:
         best_split_info : SplitInfo
             The info about the best possible split among all features.
         """
+        if era_sample_counts is not None and (
+            era_sample_counts.shape[0] != num_eras
+            or not np.all(np.asarray(era_sample_counts))
+        ):
+            raise ValueError(
+                "era_sample_counts must contain one positive count per era."
+            )
+        if direction_epsilons is None:
+            direction_epsilons = np.zeros(num_eras, dtype=np.float64)
+        elif direction_epsilons.shape[0] != num_eras:
+            raise ValueError(
+                "direction_epsilons must contain one value per era."
+            )
+
         cdef:
             int feature_idx
             int split_info_idx
@@ -578,6 +593,7 @@ cdef class Splitter:
                 # (min_samples_leaf, etc) and the grower will later turn the
                 # node into a leaf.
                 split_infos[split_info_idx].gain = -1
+                split_infos[split_info_idx].tiebreak_gain = -INFINITY
                 split_infos[split_info_idx].is_categorical = is_categorical[feature_idx]
 
                 #if is_categorical[feature_idx]:
@@ -623,7 +639,9 @@ cdef class Splitter:
                     gamma,
                     blama,
                     vanna,
-                    gain_debug
+                    gain_debug,
+                    direction_epsilons,
+                    era_sample_counts,
                 )
                 '''
                 if has_missing_values[feature_idx]:
@@ -700,17 +718,23 @@ cdef class Splitter:
 
     cdef unsigned int _find_best_feature_to_split_helper(
         self,
-        split_info_struct * split_infos,  # IN
+        split_info_struct * split_infos,
         int n_allowed_features,
     ) noexcept nogil:
-        """Return the index of split_infos with the best feature split."""
+        """Return the index of the best split among all eligible features."""
         cdef:
             unsigned int split_info_idx
             unsigned int best_split_info_idx = 0
 
         for split_info_idx in range(1, n_allowed_features):
-            if (split_infos[split_info_idx].gain > split_infos[best_split_info_idx].gain):
+            if _is_better_split(
+                split_infos[split_info_idx].gain,
+                split_infos[split_info_idx].tiebreak_gain,
+                split_infos[best_split_info_idx].gain,
+                split_infos[best_split_info_idx].tiebreak_gain,
+            ):
                 best_split_info_idx = split_info_idx
+
         return best_split_info_idx
 
     cdef void _find_best_bin_to_split_left_to_right(
@@ -739,8 +763,10 @@ cdef class Splitter:
             Y_DTYPE_C gamma,
             Y_DTYPE_C blama,
             Y_DTYPE_C vanna,
-            bint gain_debug
-        ) noexcept nogil: 
+            bint gain_debug,
+            const Y_DTYPE_C [::1] direction_epsilons,
+            const unsigned int [::1] era_sample_counts
+        ) noexcept nogil:
         """Find best bin to split on for a given feature.
 
         Splits that do not satisfy the splitting constraints
@@ -811,7 +837,7 @@ cdef class Splitter:
 
             Y_DTYPE_C small_number = 1 #0.00000000001
 
-            Y_DTYPE_C best_tiebreak_gain
+            Y_DTYPE_C best_tiebreak_gain = -INFINITY
             Y_DTYPE_C erasplit_gain
 
             
@@ -873,21 +899,26 @@ cdef class Splitter:
                         self.l2_regularization
                     )
 
-                    if value_direction > 0.:
+                    if value_direction > direction_epsilons[era_idx]:
                         direction_sum += 1
-                    elif value_direction < 0.:
+                    elif value_direction < -direction_epsilons[era_idx]:
                         direction_sum -= 1
 
                     era_gain = _split_gain(
-                        era_sum_gradient_left[era_idx], 
+                        era_sum_gradient_left[era_idx],
                         era_sum_hessian_left[era_idx],
-                        era_sum_gradient_right[era_idx], 
+                        era_sum_gradient_right[era_idx],
                         era_sum_hessian_right[era_idx],
                         era_node_values[era_idx] * era_sum_gradients[era_idx],
                         monotonic_cst,
                         lower_bound,
                         upper_bound,
-                        self.l2_regularization
+                        self.l2_regularization,
+                        (
+                            era_sample_counts[era_idx]
+                            if era_sample_counts is not None
+                            else 1
+                        ),
                     )
                     boltzmann_numerator += era_gain * exp( boltzmann_alpha * era_gain )
                     boltzmann_denominator += exp( boltzmann_alpha * era_gain )
@@ -938,26 +969,23 @@ cdef class Splitter:
             if gain_debug == True:
                 printf("[ gain %.5f, erasplit_gain %.5f, original %.5f, blama %.5f ],\n", gain, erasplit_gain, original_gain, blama_gain )
 
-            #check if we found a better gain
-            if gain > best_gain:
+            if _is_better_split(
+                gain,
+                erasplit_gain,
+                best_gain,
+                best_tiebreak_gain,
+            ):
                 found_better_split = True
                 best_gain = gain
+                best_tiebreak_gain = erasplit_gain
                 best_bin_idx = bin_idx
                 best_sum_gradient_left = sum_gradient_left
                 best_sum_hessian_left = sum_hessian_left
                 best_n_samples_left = n_samples_left
-                best_tiebreak_gain = 0
-            elif gain == best_gain and gain > 0:
-                if erasplit_gain > best_tiebreak_gain:
-                    found_better_split = True
-                    best_bin_idx = bin_idx
-                    best_sum_gradient_left = sum_gradient_left
-                    best_sum_hessian_left = sum_hessian_left
-                    best_n_samples_left = n_samples_left
-                    best_tiebreak_gain = erasplit_gain
 
         if found_better_split:
             split_info.gain = best_gain
+            split_info.tiebreak_gain = best_tiebreak_gain
             split_info.bin_idx = best_bin_idx
             # we scan from left to right so missing values go to the right
             split_info.missing_go_to_left = False
@@ -1405,6 +1433,21 @@ cdef class Splitter:
 cdef int compare_cat_infos(const void * a, const void * b) noexcept nogil:
     return -1 if (<categorical_info *>a).value < (<categorical_info *>b).value else 1
 
+cdef inline bint _is_better_split(
+        Y_DTYPE_C gain,
+        Y_DTYPE_C tiebreak_gain,
+        Y_DTYPE_C best_gain,
+        Y_DTYPE_C best_tiebreak_gain,
+    ) noexcept nogil:
+    """Compare positive split gains, breaking ties using vanilla era gain."""
+    return gain > 0.0 and (
+        gain > best_gain
+        or (
+            gain == best_gain
+            and tiebreak_gain > best_tiebreak_gain
+        )
+    )
+
 cdef inline Y_DTYPE_C _split_gain(
         Y_DTYPE_C sum_gradient_left,
         Y_DTYPE_C sum_hessian_left,
@@ -1414,7 +1457,8 @@ cdef inline Y_DTYPE_C _split_gain(
         signed char monotonic_cst,
         Y_DTYPE_C lower_bound,
         Y_DTYPE_C upper_bound,
-        Y_DTYPE_C l2_regularization) noexcept nogil:
+        Y_DTYPE_C l2_regularization,
+        unsigned int gain_divisor=1) noexcept nogil:
     """Loss reduction
 
     Compute the reduction in loss after taking a split, compared to keeping
@@ -1451,6 +1495,9 @@ cdef inline Y_DTYPE_C _split_gain(
     # Note that for the gain to be correct (and for min_gain_to_split to work
     # as expected), we need all values to be bounded (current node, left child
     # and right child).
+
+    if gain_divisor != 1:
+        gain /= gain_divisor
 
     return gain
 
